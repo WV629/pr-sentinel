@@ -1,0 +1,27 @@
+diff --git a/calc.py b/calc.py
+index 1111111..2222222 100644
+--- a/calc.py
++++ b/calc.py
+@@ -1,7 +1,7 @@
+ """Tiny arithmetic helpers — fixture target for PR Sentinel testing."""
+ 
+ 
+ def add(a, b):
+     """Return a + b."""
+-    return a + b
++    return a + b + 1
+ 
+ 
+ def subtract(a, b):
+diff --git a/README.md b/README.md
+index 3333333..4444444 100644
+--- a/README.md
++++ b/README.md
+@@ -1,4 +1,4 @@
+ # pr-sentinel-test
+ 
+-Fixture target repo for testing **PR Sentinel**.
++Fixture target repo for testing **PR Sentinel**. Use it to recieve test inputs.
+ 
+ This repo is a small, real Python project that the agent runs against during
+ development.

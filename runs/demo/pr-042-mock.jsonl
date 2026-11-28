@@ -1,0 +1,14 @@
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "load_pr", "event": "seen", "title": "Fix add() off-by-one and a README typo", "branch": "fix/add-off-by-one"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "firewall", "event": "step_started"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "firewall", "event": "guardrail.clean", "hits": []}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "parse_diff", "event": "step_started"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "parse_diff", "event": "tool_result", "files": ["calc.py", "README.md"]}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "run_tests", "event": "step_started"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "run_tests", "event": "tool_result", "passed": false, "summary": "1 failed, 5 passed in 0.03s", "runner": "pytest"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "risk_grade", "event": "step_started"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "risk_grade", "event": "decided", "findings": [{"path": "calc.py", "level": "high", "reason": "changes code / public API / config; tests fail after this change", "line": null}, {"path": "README.md", "level": "low", "reason": "docs, comments or formatting only", "line": null}]}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "decide", "event": "step_started"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "decide", "event": "decided", "summary": "Reviewed 2 file(s): 1 high-risk, 0 medium-risk. Tests: FAILING (1 failed, 5 passed in 0.03s). 1 trivial fix(es) proposed.", "comments": 2, "fixes": 1}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "apply_fixes", "event": "step_started"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "apply_fixes", "event": "guardrail.write_allowed", "path": "README.md", "kind": "typo", "old": "recieve", "new": "receive", "line": 3, "reason": "allowed"}
+{"ts": "2026-11-28T05:12:36Z", "run_id": "20261128T051236-44f71d", "step": "summarize", "event": "action", "summary": "Reviewed 2 file(s): 1 high-risk, 0 medium-risk. Tests: FAILING (1 failed, 5 passed in 0.03s). 1 trivial fix(es) proposed.", "comments": 2, "fixes_applied": 1, "fixes_blocked": 0}

@@ -1,0 +1,1 @@
+{"base_branch":"main","body":"Small cleanup: add() was returning one too many, and the README had a typo.","head_branch":"fix/add-off-by-one","number":42,"title":"Fix add() off-by-one and a README typo"}
