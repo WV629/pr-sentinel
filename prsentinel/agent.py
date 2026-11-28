@@ -87,13 +87,13 @@ class Agent:
             target_dir=fixture_dir / "target",
         )
 
-    def review_real_pr(self, pr) -> ReviewResult:  # pr: github_io.PullRequest
+    def review_real_pr(self, pr, target_dir=None) -> ReviewResult:  # pr: github_io.PullRequest
         return self._review(
             title=pr.title,
             body=pr.body,
             head_branch=pr.head_branch,
             diff_text=pr.diff,
-            target_dir=None,
+            target_dir=Path(target_dir) if target_dir is not None else None,
         )
 
     def _review(

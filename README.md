@@ -26,6 +26,15 @@ cp .env.example .env   # fill DEEPSEEK_API_KEY
 python -m prsentinel review --repo WV629/pr-sentinel-test --pr 1
 ```
 
+Unattended mode — poll every open PR in a repo, review each once per
+head sha, push whitelisted trivial fixes to the PR branch, post one
+summary comment (mock model needs no key):
+
+```sh
+python -m prsentinel poll --mock --repo WV629/pr-sentinel-test
+python -m prsentinel poll --mock --repo WV629/pr-sentinel-test --dry-run  # no posts, no pushes
+```
+
 One real run costs well under $0.05 of DeepSeek tokens (mock costs $0).
 See `AGENT.md` for the model/framework, `SAFETY.md` for what is enforced in
 code (not just promised to the model).

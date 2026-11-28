@@ -62,18 +62,19 @@ class MockModel:
                     }
                 )
         for f in files:
-            for lineno, text in f.hunks[0].added_lines if f.hunks else []:
-                for wrong, right in TYPO_MAP.items():
-                    if re.search(rf"\b{wrong}\b", text, re.IGNORECASE):
-                        fixes.append(
-                            {
-                                "path": f.path,
-                                "kind": "typo",
-                                "old": wrong,
-                                "new": right,
-                                "line": lineno,
-                            }
-                        )
+            for hunk in f.hunks:
+                for lineno, text in hunk.added_lines:
+                    for wrong, right in TYPO_MAP.items():
+                        if re.search(rf"\b{wrong}\b", text, re.IGNORECASE):
+                            fixes.append(
+                                {
+                                    "path": f.path,
+                                    "kind": "typo",
+                                    "old": wrong,
+                                    "new": right,
+                                    "line": lineno,
+                                }
+                            )
         high = sum(1 for x in findings if x.level == "high")
         summary = (
             f"Reviewed {len(files)} file(s): {high} high-risk, "

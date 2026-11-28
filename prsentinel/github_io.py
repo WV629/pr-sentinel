@@ -68,6 +68,65 @@ def fetch_pr(repo: str, number: int) -> PullRequest:
     )
 
 
+def _gh_json(args: list[str], env_extra: dict | None = None) -> object:
+    env = dict(os.environ)
+    if os.environ.get("GITHUB_TOKEN"):
+        env["GH_TOKEN"] = os.environ["GITHUB_TOKEN"]
+    if env_extra:
+        env.update(env_extra)
+    proc = subprocess.run(
+        ["gh", *args],
+        check=False,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError(f"gh {' '.join(args[:3])} failed: {proc.stderr.strip()}")
+    return json.loads(proc.stdout)
+
+
+def list_open_prs(repo: str) -> list[dict]:
+    """Open PRs: [{number, title, head_branch, head_sha}]."""
+    data = _gh_json(
+        [
+            "pr",
+            "list",
+            "--repo",
+            repo,
+            "--state",
+            "open",
+            "--json",
+            "number,title,headRefName,headRefOid",
+        ]
+    )
+    return [
+        {
+            "number": d["number"],
+            "title": d.get("title", ""),
+            "head_branch": d.get("headRefName", ""),
+            "head_sha": d.get("headRefOid", ""),
+        }
+        for d in data
+    ]
+
+
+def pr_head_sha(repo: str, number: int) -> str:
+    data = _gh_json(
+        ["pr", "view", str(number), "--repo", repo, "--json", "headRefOid"]
+    )
+    return data.get("headRefOid", "")
+
+
+def list_comment_bodies(repo: str, number: int) -> list[str]:
+    """Bodies of all comments on a PR (for the idempotency marker check)."""
+    data = _gh_json(
+        ["pr", "view", str(number), "--repo", repo, "--json", "comments"]
+    )
+    return [c.get("body", "") for c in data.get("comments", [])]
+
+
 def post_comment(repo: str, number: int, body: str) -> None:
     env = dict(os.environ)
     if os.environ.get("GITHUB_TOKEN"):

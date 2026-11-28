@@ -1,5 +1,7 @@
 """CLI: python -m prsentinel review --mock --fixture fixtures/pr-042
+python -m prsentinel review --mock --repo OWNER/REPO --pr 1
 python -m prsentinel review --repo OWNER/REPO --pr 1
+python -m prsentinel poll --mock --repo OWNER/REPO
 python -m prsentinel status
 python -m prsentinel serve [--port 8765]
 """
@@ -28,21 +30,48 @@ def _load_budgets():
 
 def cmd_review(args) -> int:
     from .agent import Agent
-    from .github_io import fetch_pr
 
-    agent = Agent(ROOT, mock=args.mock, budgets=_load_budgets())
-    if args.mock:
-        if not args.fixture:
-            print("--mock needs --fixture <dir>", file=sys.stderr)
-            return 2
+    if args.fixture:
+        # Fixture mode: mock model against a local fixture dir.
+        agent = Agent(ROOT, mock=True, budgets=_load_budgets())
         result = agent.review_fixture(Path(args.fixture))
-    else:
-        if not args.repo or args.pr is None:
-            print("real mode needs --repo OWNER/REPO --pr N", file=sys.stderr)
-            return 2
-        pr = fetch_pr(args.repo, args.pr)
-        result = agent.review_real_pr(pr)
+        _print_result(result)
+        return 0
+    if args.repo and args.pr is not None:
+        # Real mode: checkout the PR branch, review, push trivial fixes,
+        # post one summary comment. --mock selects the deterministic
+        # stub model (no API key); without it, DeepSeek is used.
+        from .runner import run_real_pr
 
+        outcome = run_real_pr(
+            args.repo,
+            args.pr,
+            mock=args.mock,
+            budgets=_load_budgets(),
+            root=ROOT,
+            dry_run=args.dry_run,
+        )
+        print(f"PR #{outcome['pr']} head {outcome.get('head_sha', '')[:7]}: {outcome['status']}")
+        if outcome["status"] != "already-processed":
+            print(f"run:   {outcome['run_id']}")
+            print(f"tests: {'PASS' if outcome.get('tests_passed') else 'FAIL'}")
+            for f in outcome.get("findings", []):
+                print(f"  [{f['level'].upper()}] {f['path']}: {f['reason']}")
+            print(f"fixes pushed: {len(outcome.get('fixes_pushed', []))}"
+                  + (f" (commit {outcome['fix_commit'][:7]})" if outcome.get("fix_commit") and isinstance(outcome["fix_commit"], str) and len(outcome["fix_commit"]) >= 7 else ""))
+            print(f"fixes skipped: {len(outcome.get('fixes_skipped', []))}")
+            if outcome.get("push_error"):
+                print(f"push error: {outcome['push_error']}")
+            print(f"comment posted: {outcome['comment_posted']}"
+                  + (f" ({outcome['comment_note']})" if outcome.get("comment_note") else ""))
+            print(f"summary: {outcome.get('summary', '')}")
+        return 0
+    print("review needs --fixture <dir> (mock) or --repo OWNER/REPO --pr N",
+          file=sys.stderr)
+    return 2
+
+
+def _print_result(result) -> None:
     print(f"run:   {result.run_id}")
     print(f"PR:    {result.pr_title}")
     print(f"tests: {'PASS' if result.tests_passed else 'FAIL'} — {result.test_summary}")
@@ -56,6 +85,29 @@ def cmd_review(args) -> int:
         print(f"  fix BLOCKED: {fx['path']} — {fx['reason']}")
     print(f"summary: {result.summary}")
     print(f"trace: {result.trace_path}")
+
+
+def cmd_poll(args) -> int:
+    from .runner import poll_repo
+
+    outcomes = poll_repo(
+        args.repo,
+        mock=args.mock,
+        budgets=_load_budgets(),
+        root=ROOT,
+        dry_run=args.dry_run,
+    )
+    for o in outcomes:
+        extra = ""
+        if o["status"] == "done":
+            extra = (
+                f" tests={'PASS' if o.get('tests_passed') else 'FAIL'}"
+                f" fixes_pushed={len(o.get('fixes_pushed', []))}"
+                f" comment={o.get('comment_posted')}"
+            )
+        elif o["status"] == "error":
+            extra = f" error={o.get('error', '')}"
+        print(f"PR #{o['pr']}: {o['status']}{extra}")
     return 0
 
 
@@ -100,7 +152,14 @@ def main(argv=None) -> int:
     p_review.add_argument("--fixture")
     p_review.add_argument("--repo")
     p_review.add_argument("--pr", type=int)
+    p_review.add_argument("--dry-run", action="store_true",
+                          help="run everything except pushing fixes / posting comments")
     p_review.set_defaults(func=cmd_review)
+    p_poll = sub.add_parser("poll")
+    p_poll.add_argument("--repo", required=True)
+    p_poll.add_argument("--mock", action="store_true")
+    p_poll.add_argument("--dry-run", action="store_true")
+    p_poll.set_defaults(func=cmd_poll)
     p_status = sub.add_parser("status")
     p_status.set_defaults(func=cmd_status)
     p_serve = sub.add_parser("serve")

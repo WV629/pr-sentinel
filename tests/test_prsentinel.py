@@ -101,3 +101,83 @@ def test_kill_switch_via_file(tmp_path):
         pass
     else:
         raise AssertionError("KILL file should raise KilledError")
+
+
+# -- H3: real-PR wiring -----------------------------------------------
+
+def _two_hunk_patch():
+    return (
+        "diff --git a/README.md b/README.md\n"
+        "@@ -1,1 +1,1 @@\n"
+        "-clean line\n"
+        "+clean line\n"
+        "@@ -8,1 +8,1 @@\n"
+        "-old\n"
+        "+The enviroment is fine.\n"
+    )
+
+
+def test_mock_model_scans_all_hunks_not_just_first():
+    from prsentinel.diffread import parse_diff
+    from prsentinel.model import MockModel
+    from prsentinel.testrun import TestResult
+
+    files = parse_diff(_two_hunk_patch())
+    decision = MockModel().decide(
+        findings=[], test_result=TestResult(passed=True, summary="ok"), files=files
+    )
+    assert any(
+        f["old"] == "enviroment" and f["new"] == "environment"
+        for f in decision.fixes
+    ), "typo in the second hunk must be found"
+
+
+def test_apply_typo_fix_basic_and_case_preserving(tmp_path):
+    from prsentinel.runner import apply_typo_fix
+
+    target = tmp_path / "README.md"
+    target.write_text("line one\nThe enviroment is fine.\nRecieve this.\n")
+    assert apply_typo_fix(
+        tmp_path, {"path": "README.md", "kind": "typo", "old": "enviroment",
+                   "new": "environment", "line": 2}
+    )
+    assert apply_typo_fix(
+        tmp_path, {"path": "README.md", "kind": "typo", "old": "recieve",
+                   "new": "receive", "line": 3}
+    )
+    text = target.read_text()
+    assert "environment" in text and "Receive this." in text
+    # Second run: typo already gone -> no change, no crash.
+    assert not apply_typo_fix(
+        tmp_path, {"path": "README.md", "kind": "typo", "old": "enviroment",
+                   "new": "environment", "line": 2}
+    )
+
+
+def test_apply_typo_fix_missing_file_is_noop(tmp_path):
+    from prsentinel.runner import apply_typo_fix
+
+    assert not apply_typo_fix(
+        tmp_path, {"path": "nope.md", "kind": "typo", "old": "a",
+                   "new": "b", "line": 1}
+    )
+
+
+def test_already_commented_needs_marker_and_sha():
+    from prsentinel.runner import MARKER, already_commented
+
+    sha = "abc123"
+    assert already_commented([f"{MARKER}\nHead: `{sha}`"], sha)
+    assert not already_commented([f"{MARKER}\nHead: `other-sha`"], sha)
+    assert not already_commented(["some other comment"], sha)
+    assert not already_commented([], sha)
+
+
+def test_state_round_trip_and_key(tmp_path):
+    from prsentinel.runner import load_state, save_state, state_key
+
+    key = state_key("WV629/pr-sentinel-test", 1, "deadbeef")
+    assert key == "WV629/pr-sentinel-test#1@deadbeef"
+    save_state(tmp_path, {key: {"done": True, "run_id": "r1"}})
+    assert load_state(tmp_path)[key]["done"] is True
+    assert load_state(tmp_path / "missing-dir") == {}
